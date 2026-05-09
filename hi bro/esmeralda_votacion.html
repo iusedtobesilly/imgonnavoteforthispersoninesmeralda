@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ESMERALDA – Votación</title>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Barlow+Condensed:wght@600;700;900&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    background: radial-gradient(ellipse at 60% 0%, #111111 0%, #060606 50%, #161616 100%);
+    min-height: 100vh;
+    font-family: 'Barlow Condensed', sans-serif;
+    color: #eafde6;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 3rem;
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+  .header-logo {
+    max-width: 500px;
+    width: 90%;
+    margin-bottom: 0.5rem;
+  }
+  .header-subtitle {
+    font-size: 23px;
+    letter-spacing: 0.25em;
+    color: #bef202;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+
+  .header-p {
+    font-size: 17px;
+    font-style: oblique;
+    letter-spacing: 0.25em;
+    color: #ffffff;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  /* GRID */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+    margin-bottom: 2.5rem;
+  }
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  }
+  @media (max-width: 400px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* CARD */
+  .card {
+    cursor: pointer;
+    transition: filter 0.35s ease, transform 0.2s ease;
+    position: relative;
+  }
+  .card-inner {
+    border-radius: 50% 50% 8px 8px;
+    overflow: hidden;
+    border: 3px solid #88c425;
+    background: #1a3a1a;
+    position: relative;
+    aspect-ratio: 3/4;
+    box-shadow: 0 0 0 2px #0d2b0d, 0 4px 20px rgba(0,0,0,0.6);
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .card:hover:not(.card--selected) .card-inner {
+    border-color: #bef202;
+    transform: translateY(-2px);
+  }
+  .card:hover:not(.card--selected) {
+    transform: scale(1.03);
+  }
+
+  /* BLURRED STATE */
+  .grid.has-selection .card:not(.card--selected) {
+    filter: blur(3px) brightness(0.45) grayscale(0.4);
+    transform: scale(0.96);
+    pointer-events: auto;
+  }
+  .grid.has-selection .card:not(.card--selected):hover {
+    filter: blur(1px) brightness(0.65);
+    transform: scale(0.98);
+  }
+
+  /* SELECTED STATE */
+  .card--selected .card-inner {
+    border-color: #e53935;
+    box-shadow: 0 0 0 2px #7b0000, 0 0 30px rgba(229,57,53,0.6), 0 4px 24px rgba(0,0,0,0.7);
+  }
+  .card--selected {
+    filter: none !important;
+    transform: scale(1.06) !important;
+    z-index: 10;
+  }
+
+  /* PHOTO */
+  .card-photo {
+    position: relative;
+    width: 100%;
+    height: 72%;
+    overflow: hidden;
+    background: #2a4a2a;
+  }
+  .card-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+    transition: filter 0.3s;
+  }
+  .card--selected .card-photo img {
+    filter: saturate(0.5) brightness(0.5);
+  }
+
+  /* UPLOAD BUTTON */
+  .card-photo-upload {
+    position: absolute;
+    top: 5px; right: 5px;
+    background: rgba(0,0,0,0.55);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 12px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .card:hover .card-photo-upload { opacity: 1; }
+
+  /* RIBBON */
+  .card-ribbon {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(135deg, #5a9e10 0%, #88c425 50%, #5a9e10 100%);
+    text-align: center;
+    padding: 6px 4px 5px;
+    clip-path: polygon(0 30%, 100% 0%, 100% 100%, 0% 100%);
+    height: 28%;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .card-ribbon span {
+    font-size: clamp(16px, 1.4vw, 10px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #0d2b0d;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .card--selected .card-ribbon {
+    background: linear-gradient(135deg, #7b0000 0%, #e53935 50%, #7b0000 100%);
+  }
+  .card--selected .card-ribbon span { color: #fff; }
+
+  /* SELECTED OVERLAY */
+  .card-selected-overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 72%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .card--selected .card-selected-overlay { opacity: 1; }
+  .card-x {
+    font-size: clamp(20px, 4vw, 36px);
+    font-weight: 900;
+    color: #e53935;
+    text-shadow: 0 0 12px rgba(229,57,53,0.8);
+    line-height: 1;
+  }
+  .card-eliminar {
+    font-size: clamp(8px, 1.3vw, 12px);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+
+  /* ─── OVERLAY BASE ─── */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #050e05;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    animation: fadeInScreen 0.45s ease forwards;
+  }
+  .overlay.show { display: flex; }
+
+  @keyframes fadeInScreen {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .overlay-logo {
+    max-width: 300px;
+    width: 70%
+    margin-bottom: 2.5rem;
+    animation: slideDown 0.6s cubic-bezier(.22,.68,0,1.2) 0.15s both;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── PHONE FORM SCREEN ─── */
+  .phone-screen-card {
+    background: rgba(10,28,10,0.9);
+    border: 1.5px solid #88c425;
+    border-radius: 20px;
+    padding: 2rem 2.25rem;
+    width: min(420px, 90vw);
+    text-align: center;
+    animation: popIn 0.5s cubic-bezier(.22,.68,0,1.4) 0.3s both;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.82); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .ps-label {
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    color: #88c425;
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  .ps-name {
+    font-size: clamp(26px, 6vw, 46px);
+    font-weight: 900;
+    color: #e53935;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(229,57,53,0.5);
+    margin-bottom: 1.75rem;
+  }
+
+  .ps-divider {
+    width: 48px; height: 2px;
+    background: #519548;
+    margin: 0 auto 1.75rem;
+    border-radius: 2px;
+  }
+
+  .ps-input {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid #519548;
+    border-radius: 10px;
+    padding: 0 16px;
+    height: 48px;
+    font-size: 16px;
+    color: #eafde6;
+    font-family: 'Barlow Condensed', sans-serif;
+    letter-spacing: 0.05em;
+    outline: none;
+    margin-bottom: 1rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    text-align: center;
+  }
+  .ps-input::placeholder { color: #519548; opacity: 0.7; }
+  .ps-input:focus {
+    border-color: #88c425;
+    box-shadow: 0 0 0 3px rgba(136,196,37,0.18);
+  }
+
+  .ps-btn-votar {
+    width: 100%;
+    background: #e53935;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    height: 48px;
+    font-size: 16px;
+    font-weight: 900;
+    font-family: 'Barlow Condensed', sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-bottom: 0.85rem;
+    transition: background 0.2s, opacity 0.2s, box-shadow 0.2s;
+    box-shadow: 0 0 0 rgba(229,57,53,0);
+  }
+  .ps-btn-votar:disabled { opacity: 0.3; cursor: not-allowed; }
+  .ps-btn-votar:not(:disabled):hover {
+    background: #b71c1c;
+    box-shadow: 0 0 20px rgba(229,57,53,0.4);
+  }
+
+  .ps-btn-cambiar {
+    width: 100%;
+    background: transparent;
+    color: #88c425;
+    border: 1.5px solid #519548;
+    border-radius: 10px;
+    height: 42px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Barlow Condensed', sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .ps-btn-cambiar:hover {
+    background: rgba(136,196,37,0.08);
+    border-color: #88c425;
+  }
+
+  /* ─── CONFIRMED SCREEN ─── */
+  .confirmed-screen-text {
+    text-align: center;
+    padding: 0 2rem;
+    animation: popIn 0.55s cubic-bezier(.22,.68,0,1.4) 0.35s both;
+  }
+
+  .cs-line1 {
+    font-size: clamp(13px, 2.5vw, 17px);
+    letter-spacing: 0.28em;
+    color: #666;
+    text-transform: uppercase;
+    margin-bottom: 0.8rem;
+  }
+
+  .cs-name {
+    font-size: clamp(30px, 8vw, 72px);
+    font-weight: 900;
+    color: #e53935;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    text-shadow: 0 0 50px rgba(229,57,53,0.55), 0 0 100px rgba(229,57,53,0.2);
+    margin-bottom: 1.25rem;
+  }
+
+  .cs-divider {
+    width: 56px; height: 3px;
+    background: #e53935;
+    margin: 0 auto 1.25rem;
+    border-radius: 2px;
+    box-shadow: 0 0 12px rgba(229,57,53,0.55);
+  }
+
+  .cs-line3 {
+    font-size: clamp(13px, 2.5vw, 17px);
+    letter-spacing: 0.18em;
+    color: #e53935;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="header">
+    <img class="header-logo" src="esmeralda.png" alt="ESMERALDA"/>
+  </br>
+    <p class="header-subtitle">Toca al participante que deseas eliminar.</p>
+</br>
+        <p class="header-p">Un voto por número telefónico.</p>
+  </header>
+</br>
+
+  <div class="grid" id="grid">
+    
+      <div class="card" data-id="jimin" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="mimi.jpg" alt="JIMIN" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('jimin')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>JIMIN</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="rm" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="namu.jpg" alt="RM" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('rm')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>RM</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="hoseok" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="hobibi.jpg" alt="HOSEOK" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('hoseok')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>HOSEOK</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="jeongguk" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="googoo.jpg" alt="JEONGGUK" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('jeongguk')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>JEONGGUK</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="v" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="tae.jpg" alt="V" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('v')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>V</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="kazuha" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="kazuha.jpg" alt="KAZUHA" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('kazuha')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>KAZUHA</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="yves" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="yves.jpg" alt="YVES" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('yves')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>YVES</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="seulgi" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="seulgi.jpg" alt="SEULGI" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('seulgi')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>SEULGI</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="yena" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="yena.jpg" alt="YENA" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('yena')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>YENA</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-id="sejeong" onclick="selectCard(this)">
+        <div class="card-inner">
+          <div class="card-photo">
+            <img src="sejeong.jpg" alt="SEJEONG" />
+            <div class="card-photo-upload" onclick="event.stopPropagation();triggerUpload('sejeong')">📷</div>
+          </div>
+          <div class="card-ribbon">
+            <span>SEJEONG</span>
+          </div>
+          <div class="card-selected-overlay">
+            <div class="card-x">✕</div>
+            <div class="card-eliminar">ELIMINAR</div>
+          </div>
+        </div>
+      </div>
+  </div>
+
+  <input type="file" id="fileInput" accept="image/*"/>
+</div>
+
+<!-- PHONE FORM SCREEN -->
+<div class="overlay" id="phoneScreen">
+  <img class="overlay-logo" src="esmeralda.png" alt="ESMERALDA"/>
+  <div class="phone-screen-card">
+    <div class="ps-label">Estás por eliminar a</div>
+    <div class="ps-name" id="psName"></div>
+    <div class="ps-divider"></div>
+    <input class="ps-input" type="tel" id="psPhone" placeholder="Ingresa tu número de teléfono" autocomplete="tel"/>
+    <button class="ps-btn-votar" id="psBtnVotar" disabled>Confirmar voto</button>
+    <button class="ps-btn-cambiar" id="psBtnCambiar">← Cambiar de participante</button>
+  </div>
+</div>
+
+<!-- CONFIRMED SCREEN -->
+<div class="overlay" id="confirmedScreen">
+  <img class="overlay-logo" src="esmeralda.png" alt="ESMERALDA"/>
+  <div class="confirmed-screen-text">
+    <div class="cs-line1">Tu voto para</div>
+    <div class="cs-name" id="csName"></div>
+    <div class="cs-divider"></div>
+    <div class="cs-line3">ha sido registrado.</div>
+  </div>
+</div>
+
+<script>
+let selected = null;
+let pendingUpload = null;
+const NAMES = { jimin:'JIMIN', rm:'RM', hoseok:'HOSEOK', jeongguk:'JEONGGUK', v:'V',
+  kazuha:'KAZUHA', yves:'YVES', seulgi:'SEULGI', yena:'YENA', sejeong:'SEJEONG' };
+
+function selectCard(el) {
+  const id = el.dataset.id;
+  const grid = document.getElementById('grid');
+  const allCards = grid.querySelectorAll('.card');
+
+  if (selected === id) {
+    openPhoneScreen(id);
+    return;
+  }
+  allCards.forEach(c => c.classList.remove('card--selected'));
+  el.classList.add('card--selected');
+  grid.classList.add('has-selection');
+  selected = id;
+}
+
+function openPhoneScreen(id) {
+  document.getElementById('psName').textContent = NAMES[id];
+  document.getElementById('psPhone').value = '';
+  document.getElementById('psBtnVotar').disabled = true;
+  document.getElementById('phoneScreen').classList.add('show');
+  setTimeout(() => document.getElementById('psPhone').focus(), 400);
+}
+
+document.getElementById('psPhone').addEventListener('input', function() {
+  document.getElementById('psBtnVotar').disabled = this.value.trim().length < 6;
+});
+
+document.getElementById('psBtnVotar').addEventListener('click', () => {
+  const name = NAMES[selected];
+  document.getElementById('phoneScreen').classList.remove('show');
+  document.getElementById('csName').textContent = name;
+  document.getElementById('confirmedScreen').classList.add('show');
+  selected = null;
+  document.getElementById('grid').classList.remove('has-selection');
+  document.getElementById('grid').querySelectorAll('.card').forEach(c => c.classList.remove('card--selected'));
+});
+
+document.getElementById('psBtnCambiar').addEventListener('click', () => {
+  document.getElementById('phoneScreen').classList.remove('show');
+  if (selected) {
+    const card = document.querySelector(`.card[data-id="${selected}"]`);
+    if (card) card.classList.remove('card--selected');
+    document.getElementById('grid').classList.remove('has-selection');
+    selected = null;
+  }
+});
+
+function triggerUpload(id) {
+  pendingUpload = id;
+  document.getElementById('fileInput').click();
+}
+
+document.getElementById('fileInput').addEventListener('change', function() {
+  const file = this.files[0];
+  if (!file || !pendingUpload) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const card = document.querySelector(`.card[data-id="${pendingUpload}"]`);
+    if (card) card.querySelector('.card-photo img').src = e.target.result;
+    pendingUpload = null;
+  };
+  reader.readAsDataURL(file);
+  this.value = '';
+});
+</script>
+</body>
+</html>
